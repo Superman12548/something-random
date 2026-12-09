@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Shelf</title>
+<meta name="description" content="A shelf of HTML games you can play right in the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{--bg:#e4e8f0;--ink:#1c2340;--plastic:#cdd3e1;--muted:#56607f;--accent:#3b6cff;--f:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 var(--f)}
+.wrap{max-width:1040px;margin:0 auto;padding:32px 20px 56px}
+header{display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between;margin-bottom:28px}
+h1{margin:0;font:800 clamp(40px,8vw,72px)/.95 var(--f);letter-spacing:-.03em}
+header p{margin:8px 0 0;color:var(--muted)}
+#q{font:inherit;padding:10px 14px;border:2px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);width:min(100%,260px)}
+.btn{font:700 14px var(--f);padding:8px 14px;border:2px solid var(--ink);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{background:var(--ink);color:#fff}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#stage{background:var(--ink);border-radius:16px;padding:10px;margin-bottom:32px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:2px 2px 10px;color:#fff}
+.bar strong{margin-left:6px;font-size:18px}
+.sp{flex:1}
+.bar .btn{background:transparent;color:#fff;border-color:#8b95b8}
+.bar .btn:hover{background:#fff;color:var(--ink)}
+.bar [hidden]{display:none}
+.screen{background:#0f1730;border-radius:8px;overflow:hidden}
+iframe{display:block;width:100%;height:min(76vh,720px);border:0;background:#0f1730}
+.screen:fullscreen iframe{height:100vh}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:20px}
+.cart{display:flex;flex-direction:column;gap:8px;padding:12px 12px 10px;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;background:var(--plastic);border-radius:8px 8px 4px 4px;clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%);transition:transform .12s}
+.cart:hover{transform:translateY(-4px)}
+.cart:focus-visible{outline:0;box-shadow:inset 0 0 0 4px var(--accent)}
+.cart[aria-current=true]{background:#fff;box-shadow:inset 0 0 0 3px var(--ink)}
+.cart::after{content:"";height:5px;margin-top:4px;background:repeating-linear-gradient(90deg,#8d96ae 0 6px,transparent 6px 10px);border-radius:2px}
+.lab{aspect-ratio:4/3;display:grid;place-items:center;border-radius:5px;background:var(--c);color:#fff;font:800 48px/1 var(--f)}
+.t{font-weight:800;font-size:17px;line-height:1.2}
+.b{font-size:13px;color:var(--muted);line-height:1.3}
+.empty{grid-column:1/-1;color:var(--muted)}
+#add{margin-top:40px;max-width:560px}
+summary{font-weight:800;cursor:pointer}
+#addf{display:grid;gap:10px;margin:14px 0}
+#addf label{display:grid;gap:4px;font-size:14px;font-weight:700}
+#addf input{font:inherit;padding:9px 12px;border:2px solid var(--ink);border-radius:8px;background:#fff}
+#addf .btn{justify-self:start}
+.note{font-size:13px;color:var(--muted)}
+@media(prefers-reduced-motion:reduce){.cart{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Game Shelf</h1>
+      <p>Pick a cartridge and play.</p>
+    </div>
+    <input id="q" type="search" placeholder="Search games" aria-label="Search games">
+  </header>
+
+  <section id="stage" hidden aria-label="Game player">
+    <div class="bar">
+      <button class="btn" id="back">All games</button>
+      <strong id="gt"></strong>
+      <span class="sp"></span>
+      <a class="btn" id="nt" target="_blank" rel="noopener">New tab</a>
+      <button class="btn" id="full">Fullscreen</button>
+      <button class="btn" id="del" hidden>Remove</button>
+    </div>
+    <div class="screen" id="screen">
+      <iframe id="frame" title="Game" allow="fullscreen; gamepad; autoplay; clipboard-write"></iframe>
+    </div>
+  </section>
+
+  <main id="shelf"></main>
+
+  <details id="add">
+    <summary>Add a game</summary>
+    <form id="addf">
+      <label>Title <input id="at" placeholder="My game"></label>
+      <label>Game page address <input id="au" required placeholder="games/my-game/index.html or https://..."></label>
+      <button class="btn">Add to shelf</button>
+    </form>
+    <p><label class="btn">Play an .html file from your computer<input type="file" id="af" accept=".html,.htm" hidden></label></p>
+    <p class="note">Games added here are saved in this browser only. To add a game for every visitor, list it in the GAMES array in index.html.</p>
+  </details>
+</div>
+
+<script>
+const SNAKE=`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><style>html,body{margin:0;height:100%;background:#16213a;color:#fff;font:600 16px system-ui;display:grid;place-items:center}canvas{width:min(92vmin,520px);height:auto;background:#0f1730;border-radius:8px;touch-action:none}</style><canvas id=c width=420 height=420></canvas><script>
+const c=document.getElementById('c'),x=c.getContext('2d'),N=21,S=20;let s,d,nd,f,sc,over;
+function reset(){s=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];d=nd={x:1,y:0};sc=0;over=false;food()}
+function food(){do f={x:Math.random()*N|0,y:Math.random()*N|0};while(s.some(p=>p.x==f.x&&p.y==f.y))}
+function step(){if(over)return;d=nd;const h={x:(s[0].x+d.x+N)%N,y:(s[0].y+d.y+N)%N};
+if(s.some(p=>p.x==h.x&&p.y==h.y)){over=true;return}
+s.unshift(h);if(h.x==f.x&&h.y==f.y){sc++;food()}else s.pop()}
+function draw(){x.fillStyle='#0f1730';x.fillRect(0,0,420,420);x.fillStyle='#e8563f';x.fillRect(f.x*S+2,f.y*S+2,S-4,S-4);
+x.fillStyle='#1fb5a0';s.forEach((p,i)=>{x.globalAlpha=i?.85:1;x.fillRect(p.x*S+1,p.y*S+1,S-2,S-2)});x.globalAlpha=1;
+x.fillStyle='#fff';x.font='600 16px system-ui';x.fillText('Score '+sc,8,20);
+if(over){x.textAlign='center';x.fillText('Game over. Press Space or tap to restart.',210,210);x.textAlign='left'}}
+function turn(a,b){if(a!=-d.x||b!=-d.y)nd={x:a,y:b}}
+const K={ArrowUp:[0,-1],w:[0,-1],ArrowDown:[0,1],s:[0,1],ArrowLeft:[-1,0],a:[-1,0],ArrowRight:[1,0],d:[1,0]};
+addEventListener('keydown',e=>{if(K[e.key]){turn(...K[e.key]);e.preventDefault()}else if(e.key==' '&&over)reset()});
+let tx,ty;c.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY;if(over)reset()});
+c.addEventListener('touchmove',e=>{const dx=e.touches[0].clientX-tx,dy=e.touches[0].clientY-ty;if(Math.max(Math.abs(dx),Math.abs(dy))>24){Math.abs(dx)>Math.abs(dy)?turn(Math.sign(dx),0):turn(0,Math.sign(dy));tx=e.touches[0].clientX;ty=e.touches[0].clientY}e.preventDefault()},{passive:false});
+reset();setInterval(()=>{step();draw()},110);
+<\/script>`;
+
+/* ADD YOUR GAMES HERE.
+   Put each game in its own folder (for example games/my-game/index.html), then list it below.
+   id: short unique name (letters, numbers, dashes)   src: path to the game's html file
+   color (optional): cartridge label color, e.g. '#e8563f' */
+const GAMES=[
+  {id:'snake',title:'Snake',blurb:'Arrow keys, WASD or swipe',srcdoc:SNAKE},
+  // {id:'my-game',title:'My Game',blurb:'Short description',src:'games/my-game/index.html',color:'#e8563f'},
+];
+
+const PAL=['#e8563f','#139a87','#3b6cff','#7b4ae2','#c77d00'];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let custom=[],session=[],cur=null;
+try{custom=JSON.parse(localStorage.getItem('shelf-games')||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem('shelf-games',JSON.stringify(custom))}catch(e){}};
+const all=()=>GAMES.concat(custom,session);
+const home=()=>history.pushState(null,'',location.pathname+location.search);
+
+function render(){
+  const q=$('#q').value.trim().toLowerCase();
+  const items=all().map((g,i)=>[g,i]).filter(([g])=>g.title.toLowerCase().includes(q));
+  $('#shelf').innerHTML=items.length?items.map(([g,i])=>
+    `<button class="cart" data-id="${esc(g.id)}" aria-current="${g.id===cur}"><span class="lab" style="--c:${esc(g.color||PAL[i%PAL.length])}">${esc(Array.from(g.title)[0].toUpperCase())}</span><span class="t">${esc(g.title)}</span><span class="b">${esc(g.blurb||'')}</span></button>`).join('')
+    :'<p class="empty">No games match. Try another search, or add one below.</p>';
+}
+
+function play(g){
+  cur=g.id;
+  const f=$('#frame');
+  f.removeAttribute('srcdoc');f.removeAttribute('src');
+  f.setAttribute('sandbox','allow-scripts allow-pointer-lock allow-popups allow-forms'+(g.src?' allow-same-origin':''));
+  if(g.src)f.src=g.src;else f.srcdoc=g.srcdoc;
+  $('#gt').textContent=g.title;
+  $('#nt').hidden=!g.src;if(g.src)$('#nt').href=g.src;
+  $('#del').hidden=!g.custom;
+  $('#stage').hidden=false;
+  if(location.hash!=='#'+g.id)history.pushState(null,'','#'+g.id);
+  render();
+  $('#stage').scrollIntoView({behavior:'smooth',block:'start'});
+  f.addEventListener('load',()=>f.focus(),{once:true});
+}
+
+function stop(){
+  cur=null;
+  const f=$('#frame');f.removeAttribute('srcdoc');f.src='about:blank';
+  $('#stage').hidden=true;render();
+}
+
+function route(){const g=all().find(x=>x.id===location.hash.slice(1));g?play(g):stop()}
+
+$('#shelf').onclick=e=>{const b=e.target.closest('.cart');if(b)play(all().find(g=>g.id===b.dataset.id))};
+$('#back').onclick=()=>{home();stop()};
+$('#full').onclick=()=>{const s=$('#screen');if(s.requestFullscreen)s.requestFullscreen();else if(s.webkitRequestFullscreen)s.webkitRequestFullscreen()};
+$('#del').onclick=()=>{if(!confirm('Remove this game from your shelf?'))return;custom=custom.filter(g=>g.id!==cur);save();home();stop()};
+$('#q').oninput=render;
+
+$('#addf').onsubmit=e=>{
+  e.preventDefault();
+  const src=$('#au').value.trim();if(!src)return;
+  const title=$('#at').value.trim()||src.split('/').filter(Boolean).pop().replace(/\.html?$/i,'')||'Game';
+  let id=title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'game';
+  while(all().some(g=>g.id===id))id+='-2';
+  custom.push({id,title,src,blurb:'Added by you',custom:true});
+  save();e.target.reset();$('#add').open=false;play(custom[custom.length-1]);
+};
+
+$('#af').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  const srcdoc=await file.text();
+  session.push({id:'file-'+Date.now().toString(36),title:file.name.replace(/\.html?$/i,''),srcdoc,blurb:'From your computer, this visit only'});
+  e.target.value='';$('#add').open=false;play(session[session.length-1]);
+};
+
+addEventListener('popstate',route);
+render();
+if(location.hash)route();
+</script>
+</body>
+</html>
